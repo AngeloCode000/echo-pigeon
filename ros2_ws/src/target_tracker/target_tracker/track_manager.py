@@ -46,7 +46,9 @@ class TrackManager:
 
     Detections are (range_m, azimuth_rad, elevation_rad, radial_velocity_mps)
     tuples. Call process_scan once per radar frame — including empty frames,
-    which count as misses for every live track.
+    which count as misses for every live track. A gap longer than
+    max_coast_dt_s (or a backward clock jump) expires all tracks before
+    processing the next scan; IDs are never reused.
     """
 
     def __init__(self, sigma_accel=2.0,
@@ -68,7 +70,12 @@ class TrackManager:
         """Advance all tracks to stamp_s and fuse one frame of detections."""
         dt = 0.0
         if self._last_time is not None:
-            dt = min(max(stamp_s - self._last_time, 0.0), self.max_coast_dt_s)
+            dt = stamp_s - self._last_time
+            if dt < 0.0 or dt > self.max_coast_dt_s:
+                # A capped prediction would label an old state as current.
+                # Reacquire instead when the clock or stream is discontinuous.
+                self.tracks = []
+                dt = 0.0
         self._last_time = stamp_s
 
         for track in self.tracks:

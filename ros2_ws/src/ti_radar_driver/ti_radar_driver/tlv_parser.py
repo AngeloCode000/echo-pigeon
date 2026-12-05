@@ -111,29 +111,38 @@ class TlvParser:
         frame = Frame(frame_number=frame_number, num_detected_obj=num_obj)
         offset = HEADER_LENGTH
         side_info: Optional[list] = None
+        points_seen = False
 
         for _ in range(num_tlvs):
             if offset + TLV_HEADER_LENGTH > len(packet):
-                break
+                raise ValueError('incomplete TLV header')
             tlv_type, tlv_len = struct.unpack_from('<2I', packet, offset)
             offset += TLV_HEADER_LENGTH
             if offset + tlv_len > len(packet):
-                break
+                raise ValueError('incomplete TLV payload')
 
             if tlv_type == TLV_DETECTED_POINTS:
-                count = tlv_len // 16
+                if points_seen or tlv_len != num_obj * 16:
+                    raise ValueError('invalid detected-points payload')
+                points_seen = True
+                count = num_obj
                 for i in range(count):
                     x, y, z, doppler = struct.unpack_from(
                         '<4f', packet, offset + 16 * i)
                     frame.points.append(DetectedPoint(x, y, z, doppler))
             elif tlv_type == TLV_SIDE_INFO:
-                count = tlv_len // 4
+                if side_info is not None or tlv_len != num_obj * 4:
+                    raise ValueError('invalid side-info payload')
+                count = num_obj
                 side_info = [
                     struct.unpack_from('<2h', packet, offset + 4 * i)
                     for i in range(count)
                 ]
             # Unknown TLV types are skipped by length.
             offset += tlv_len
+
+        if len(frame.points) != num_obj:
+            raise ValueError('detected-point count does not match header')
 
         if side_info is not None:
             for point, (snr, noise) in zip(frame.points, side_info):

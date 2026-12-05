@@ -8,6 +8,7 @@ from rclpy.node import Node
 from radar_interfaces.msg import RadarDetection, RadarScan
 from target_tracker.coordinates import cartesian_to_spherical
 from ti_radar_driver import cfg_loader
+from ti_radar_driver.serial_stream import read_available
 from ti_radar_driver.tlv_parser import TlvParser
 
 
@@ -16,7 +17,7 @@ class RadarDriverNode(Node):
 
     Sends the chirp configuration over the CLI UART, then parses the
     point-cloud TLV stream from the data UART and publishes RadarScan
-    frames — including empty ones, which are the tracker's miss signal.
+    frames ΓÇö including empty ones, which are the tracker's miss signal.
     Reconnects with backoff, since a board reset detaches usbipd devices.
     """
 
@@ -86,7 +87,7 @@ class RadarDriverNode(Node):
 
         parser = TlvParser()
         while not self._stop.is_set():
-            chunk = self._data.read(4096)
+            chunk = read_available(self._data)
             if not chunk:
                 continue
             for frame in parser.feed(chunk):
@@ -94,6 +95,7 @@ class RadarDriverNode(Node):
 
     def _publish_frame(self, frame):
         scan = RadarScan()
+        # Host receipt time, not validated hardware acquisition time.
         scan.header.stamp = self.get_clock().now().to_msg()
         scan.header.frame_id = self.frame_id
         for point in frame.points:
