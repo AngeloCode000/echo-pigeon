@@ -14,6 +14,7 @@ from target_tracker.coordinates import (
     spherical_to_cartesian,
 )
 from target_tracker.ekf import ConstantVelocityEKF
+from target_tracker.imm import IMMFilter
 
 
 class TrackState(Enum):
@@ -66,6 +67,16 @@ class TrackManager:
       chi-square value (combined covariance) are one target seen twice; the
       one with fewer hits is dropped. Real radar returns several points per
       drone, which otherwise keeps two or more tracks alive on it. 0 disables.
+
+    Motion model and doppler:
+
+    * imm_sigma_accels: two or more process-noise levels (m/s^2) run as an
+      IMM of constant-velocity filters (quiet + manoeuvre). Empty keeps the
+      single constant-velocity EKF with sigma_accel.
+    * doppler_vmax: the chirp's unambiguous radial velocity (m/s). When
+      set, doppler innovations are wrapped to the alias nearest the
+      prediction, and new tracks are seeded with zero velocity because a
+      single aliased doppler says nothing reliable. 0 = no aliasing.
     """
 
     def __init__(self, sigma_accel=2.0,
@@ -73,7 +84,9 @@ class TrackManager:
                  gate_chi2=9.488, confirm_hits=3, max_misses=5,
                  initial_velocity_sigma=5.0, max_coast_dt_s=1.0,
                  confirmed_first=True, extended_gate_chi2=4 * 9.488,
-                 tentative_max_misses=2, merge_chi2=16.81):
+                 tentative_max_misses=2, merge_chi2=16.81,
+                 imm_sigma_accels=(), imm_p_stay=0.95, doppler_vmax=0.0,
+                 doppler_gate_frac=0.5):
         self.sigma_accel = sigma_accel
         self.measurement_noise_diag = np.asarray(measurement_noise_diag, dtype=float)
         self.gate_chi2 = gate_chi2
@@ -85,6 +98,10 @@ class TrackManager:
         self.extended_gate_chi2 = extended_gate_chi2
         self.tentative_max_misses = tentative_max_misses
         self.merge_chi2 = merge_chi2
+        self.imm_sigma_accels = tuple(imm_sigma_accels or ())
+        self.imm_p_stay = imm_p_stay
+        self.doppler_vmax = doppler_vmax
+        self.doppler_gate_frac = doppler_gate_frac
         self.tracks = []
         self._next_id = 1
         self._last_time = None
@@ -199,7 +216,7 @@ class TrackManager:
         # Seed velocity along the line of sight from the measured doppler;
         # the cross-range components are unknown, so inflate their covariance.
         los = position / max(np.linalg.norm(position), 1e-9)
-        velocity = v_radial * los
+        velocity = v_radial * los if self.doppler_vmax <= 0.0 else 0.0 * los
 
         covariance = np.zeros((6, 6))
         covariance[:3, :3] = spherical_covariance_to_cartesian(
@@ -209,10 +226,20 @@ class TrackManager:
             self.measurement_noise_diag[2])
         covariance[3:, 3:] = self.initial_velocity_sigma ** 2 * np.eye(3)
 
-        ekf = ConstantVelocityEKF(
-            initial_state=np.concatenate([position, velocity]),
-            initial_covariance=covariance,
-            sigma_accel=self.sigma_accel,
-            measurement_noise_diag=self.measurement_noise_diag)
+        state = np.concatenate([position, velocity])
+        if len(self.imm_sigma_accels) >= 2:
+            ekf = IMMFilter(state, covariance, self.imm_sigma_accels,
+                            self.measurement_noise_diag,
+                            p_stay=self.imm_p_stay,
+                            doppler_vmax=self.doppler_vmax,
+                            doppler_gate_frac=self.doppler_gate_frac)
+        else:
+            ekf = ConstantVelocityEKF(
+                initial_state=state,
+                initial_covariance=covariance,
+                sigma_accel=self.sigma_accel,
+                measurement_noise_diag=self.measurement_noise_diag,
+                doppler_vmax=self.doppler_vmax,
+                doppler_gate_frac=self.doppler_gate_frac)
         self.tracks.append(Track(self._next_id, ekf, stamp_s))
         self._next_id += 1

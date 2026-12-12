@@ -1,0 +1,27 @@
+scenario                                 | before: cov  rmse   NEES  sw/min | IMM: cov  rmse   NEES  sw/min | IMM+doppler: cov rmse NEES sw/min
+A0 repo simulator, as configured         | 1.00 0.164    2.6   0.0 | 1.00 0.143    2.9   0.0 | 1.00 0.143    2.9   0.0
+A1 harness replica of A0                 | 1.00 0.165    2.6   0.0 | 1.00 0.145    3.0   0.0 | 1.00 0.145    3.0   0.0
+B1 true noise = hw guess, tracker = sim  | 0.96 0.772   28.5  43.9 | 0.93 0.836   29.7  51.9 | 0.93 0.836   29.7  51.9
+B2 true noise = hw guess, tracker = hw s | 1.00 0.453    3.2   0.0 | 1.00 0.392    3.5   0.0 | 1.00 0.392    3.5   0.0
+C2 angle noise x2 (tracker unchanged)    | 1.00 0.332    8.6   1.6 | 1.00 0.292    8.0   1.4 | 1.00 0.292    8.0   1.4
+C3 angle noise x3                        | 0.99 0.577   18.9  29.4 | 0.99 0.591   18.9  29.3 | 0.99 0.591   18.9  29.3
+C5 angle noise x5                        | 0.80 1.016   43.5  40.0 | 0.81 1.062   42.1  49.5 | 0.81 1.062   42.1  49.5
+E2 moving clutter 2/frame (v sigma 0.5)  | 1.00 0.170    2.7   0.0 | 1.00 0.150    3.0   0.0 | 1.00 0.150    3.0   0.0
+E5 moving clutter 5/frame                | 1.00 0.167    2.6   0.2 | 1.00 0.146    2.9   0.1 | 1.00 0.146    2.9   0.1
+G1 Pd 0.7                                | 1.00 0.191    2.4   0.1 | 1.00 0.169    2.9   0.1 | 1.00 0.169    2.9   0.1
+G2 Pd 0.5                                | 0.96 0.235    2.4   1.9 | 0.96 0.210    2.7   1.9 | 0.96 0.210    2.7   1.9
+G3 Pd 0.9 in 1 s bursts                  | 0.94 0.167    2.6   2.9 | 0.94 0.148    2.9   2.9 | 0.94 0.148    2.9   2.9
+G4 Swerling-1, R^4 SNR, 18 dB @5 m       | 0.45 0.216    2.3   2.5 | 0.45 0.192    2.5   2.5 | 0.45 0.192    2.5   2.5
+H1 multi-point + micro-Doppler, clusteri | 1.00 0.184    4.2  15.2 | 1.00 0.178    5.0  18.6 | 1.00 0.178    5.0  18.6
+H2 multi-point + micro-Doppler, clusteri | 1.00 0.191    9.5   9.1 | 1.00 0.195    7.4   5.2 | 1.00 0.195    7.4   5.2
+I1 hw cfg limits, no tilt (sim trajector | 0.02 0.610    5.6   0.4 | 0.02 0.604    3.1   0.4 | 0.02 0.535    2.3   0.7
+I2 hw cfg limits, 15 deg tilt            | 0.55 0.212    4.9   3.4 | 0.55 0.175    3.8   2.8 | 0.56 0.148    2.6   2.9
+I3 hw cfg limits, trajectory moved insid | 0.73 0.160    2.5   3.1 | 0.73 0.138    2.7   3.1 | 0.73 0.144    2.3   3.1
+J1 fast circle 4.7 m/s, no aliasing      | 1.00 0.347   18.1   0.6 | 1.00 0.231    4.3   0.0 | 1.00 0.231    4.3   0.0
+J2 fast circle 4.7 m/s, hw aliasing+FOV, | 0.13 0.922   78.0   9.7 | 0.17 0.888   51.5  12.7 | 0.56 0.571    3.6  14.1
+J3 J2 without aliasing (FOV + tilt only) | 0.53 0.583   12.7  14.1 | 0.55 0.560    5.2  14.0 | 0.55 0.560    5.2  14.0
+K1 host-stamp latency 30 ms + jitter 10  | 1.00 0.184    4.4   0.0 | 1.00 0.166    4.9   0.0 | 1.00 0.166    4.9   0.0
+K2 K1 on fast circle                     | 1.00 0.590   45.4  10.8 | 0.99 0.480   29.7   8.4 | 0.99 0.480   29.7   8.4
+K3 5% frames lost on the wire            | 1.00 0.167    2.6   0.0 | 1.00 0.147    2.9   0.0 | 1.00 0.147    2.9   0.0
+M1 plausible bench day, tracker = sim tu | 0.94 0.524   25.1 102.8 | 0.93 0.566   24.6 112.7 | 0.92 0.591   21.1 111.7
+M2 plausible bench day, tracker = hw yam | 0.96 0.436    6.8   9.8 | 0.96 0.404    6.6  11.0 | 0.94 0.462    4.7  11.1

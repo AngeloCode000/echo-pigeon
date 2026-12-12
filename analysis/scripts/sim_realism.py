@@ -90,7 +90,7 @@ class RealismModel:
                  clutter_mean=0.5, clutter_v_sigma=0.05,
                  ghost_p=0.0, radar_height=1.0, tilt_deg=0.0,
                  pts_mean=0.0, pt_spread=0.15, micro_p=0.0, micro_v=3.0,
-                 hw_limits=False):
+                 hw_limits=False, alias=True):
         self.rng = rng
         self.sigmas = np.asarray(sigmas, float)
         self.pd, self.pd_mode, self.burst_len = pd, pd_mode, burst_len
@@ -102,6 +102,7 @@ class RealismModel:
         self.pts_mean, self.pt_spread = pts_mean, pt_spread
         self.micro_p, self.micro_v = micro_p, micro_v
         self.hw = hw_limits
+        self.alias = alias
         self._bad = False
 
     # -- detection probability -------------------------------------------
@@ -143,7 +144,9 @@ class RealismModel:
         if (abs(m.azimuth_rad) > HW_AZ_FOV or abs(m.elevation_rad) > HW_EL_FOV
                 or m.range_m > HW_RMAX_CFAR):
             return None
-        v = ((m.radial_velocity_mps + HW_VMAX) % (2 * HW_VMAX)) - HW_VMAX
+        v = m.radial_velocity_mps
+        if self.alias:
+            v = ((v + HW_VMAX) % (2 * HW_VMAX)) - HW_VMAX
         m.radial_velocity_mps = round(v / HW_VRES) * HW_VRES
         m.range_m = round(m.range_m / HW_RRES) * HW_RRES
         return m
@@ -219,6 +222,12 @@ def run_once(seed, scen, duration):
         model = RealismModel(rng, **scen.get('model', {}))
     pre = dict(SIM_PRE, **scen.get('pre', {}))
     trk = dict(SIM_TRK, **scen.get('trk', {}))
+    trk.update(TRK_EXTRA)
+    m = scen.get('model', {})
+    if HW_VMAX_TO_TRACKER and m.get('hw_limits') and m.get('alias', True):
+        # The tracker is told the chirp's unambiguous velocity, as
+        # hardware_params.yaml does.
+        trk['doppler_vmax'] = HW_VMAX
     mgr = TrackManager(**trk)
     timing = scen.get('timing', {})
     lat = timing.get('latency', 0.0)
@@ -378,6 +387,9 @@ SCENARIOS = [
     ('J2 fast circle 4.7 m/s, hw aliasing+FOV, 15 deg tilt',
      dict(traj=circle(radius=3.0, period=4.0),
           model=dict(hw_limits=True, tilt_deg=15.0))),
+    ('J3 J2 without aliasing (FOV + tilt only)',
+     dict(traj=circle(radius=3.0, period=4.0),
+          model=dict(hw_limits=True, tilt_deg=15.0, alias=False))),
     ('K1 host-stamp latency 30 ms + jitter 10 ms + 5% stalls',
      dict(traj=fig8(), timing=dict(latency=0.03, jitter_mean=0.01,
                                    stall_p=0.05))),
@@ -396,6 +408,9 @@ SCENARIOS = [
           timing=dict(latency=0.03, jitter_mean=0.01, stall_p=0.05))),
 ]
 
+TRK_EXTRA = {}            # --trk JSON: overrides for every scenario's tracker
+HW_VMAX_TO_TRACKER = False  # --hw-vmax: tell the tracker the aliasing limit
+
 KEYS = ['coverage', 'rmse', 'nees', 'id_switches_per_min', 'dup_frac',
         'false_tracks_per_min', 'false_track_frac', 'target_kept',
         'base_coverage', 'base_rmse']
@@ -407,7 +422,15 @@ def main():
     ap.add_argument('--duration', type=float, default=60.0)
     ap.add_argument('--only', default='')
     ap.add_argument('--json', default='')
+    ap.add_argument('--trk', default='',
+                    help='JSON dict of TrackManager overrides for all runs')
+    ap.add_argument('--hw-vmax', action='store_true',
+                    help='pass doppler_vmax to the tracker in aliased hw runs')
     args = ap.parse_args()
+    global HW_VMAX_TO_TRACKER
+    if args.trk:
+        TRK_EXTRA.update(json.loads(args.trk))
+    HW_VMAX_TO_TRACKER = args.hw_vmax
     results = {}
     hdr = ('scenario', 'cover', 'rmse', 'NEES', 'IDsw/min', 'dupFrac',
            'falseTrk/min',

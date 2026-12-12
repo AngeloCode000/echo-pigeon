@@ -29,6 +29,14 @@ class TrackerNode(Node):
         self.declare_parameter('confirmed_first', True)
         self.declare_parameter('extended_gate_chi2', 4 * 9.488)
         self.declare_parameter('tentative_max_misses', 2)
+        # Two or more values run an IMM of constant-velocity filters
+        # (quiet + manoeuvre); a single value keeps one EKF on sigma_accel.
+        self.declare_parameter('imm_sigma_accels', [1.0, 8.0])
+        self.declare_parameter('imm_p_stay', 0.95)
+        # Chirp's unambiguous radial velocity (m/s); 0 = treat doppler as
+        # unaliased.
+        self.declare_parameter('doppler_vmax', 0.0)
+        self.declare_parameter('doppler_gate_frac', 0.5)
         # Tentative tracks are mostly clutter; keep them off /tracks unless
         # asked, so the logger and scoring see only confirmed tracks.
         self.declare_parameter('publish_tentative', False)
@@ -50,6 +58,10 @@ class TrackerNode(Node):
             confirmed_first=p('confirmed_first').value,
             extended_gate_chi2=p('extended_gate_chi2').value,
             tentative_max_misses=p('tentative_max_misses').value,
+            imm_sigma_accels=list(p('imm_sigma_accels').value),
+            imm_p_stay=p('imm_p_stay').value,
+            doppler_vmax=p('doppler_vmax').value,
+            doppler_gate_frac=p('doppler_gate_frac').value,
         )
         self.publish_tentative = p('publish_tentative').value
 

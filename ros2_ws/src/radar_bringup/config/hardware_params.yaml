@@ -44,6 +44,9 @@ tracker_node:
     extended_gate_chi2: 37.95       # 4x gate: re-acquire after a manoeuvre; no spawns inside it
     tentative_max_misses: 2         # clutter tracks die fast
     publish_tentative: false        # /tracks carries confirmed tracks only
+    imm_sigma_accels: [1.0, 8.0]    # IMM: quiet + manoeuvre constant-velocity models
+    imm_p_stay: 0.95
+    doppler_vmax: 0.966             # chirp limit: doppler aliases above this radial speed
     initial_velocity_sigma: 5.0
     max_coast_dt_s: 1.0
 
