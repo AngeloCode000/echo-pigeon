@@ -1,0 +1,14 @@
+# branch, 5 seeds x 30 s
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[A0]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[A1]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[D]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[E10]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[E5]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[F]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[H2]
+PASSED analysis/tests/test_scenarios.py::test_scenario_limits[J1]
+PASSED analysis/tests/test_scenarios.py::test_fast_target_beats_raw_detections
+PASSED analysis/tests/test_scenarios.py::test_aliasing_costs_no_coverage
+XFAIL analysis/tests/test_scenarios.py::test_multipath_ghost_is_rejected - multipath ghost keeps a confirmed false track; needs ghost rejection
+XFAIL analysis/tests/test_scenarios.py::test_multi_point_returns_hold_one_track - multi-point returns still split into extra track IDs and overconfident NEES
+10 passed, 2 xfailed in 27.79s

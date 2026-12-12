@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'logger_node = data_logger.logger_node:main'
+            'logger_node = data_logger.logger_node:main',
+            'score_run = data_logger.scoring:main',
         ],
     },
 )

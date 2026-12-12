@@ -19,9 +19,17 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, '..', '..', 'ros2_ws', 'src')
+# ECHO_PIGEON_SRC points the harness at another checkout's ros2_ws/src,
+# e.g. to score main against the same scenarios.
+SRC = os.environ.get('ECHO_PIGEON_SRC',
+                     os.path.join(HERE, '..', '..', 'ros2_ws', 'src'))
 for pkg in ('target_tracker', 'radar_preprocessor', 'radar_simulator'):
     sys.path.insert(0, os.path.join(SRC, pkg))
+# The scorer always comes from this checkout, so both sides are scored alike.
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'ros2_ws', 'src',
+                                'data_logger'))
+
+from data_logger.scoring import score_frames  # noqa: E402
 
 from radar_preprocessor.clustering import dbscan, reduce_clusters  # noqa: E402
 from radar_preprocessor.filters import (  # noqa: E402
@@ -273,32 +281,17 @@ def run_once(seed, scen, duration):
 
 
 def score(rows, duration, rate, kept, total, assoc_m=2.0, warm_s=1.0):
-    errs, nees, ids, false_frames, false_ids = [], [], [], 0, set()
-    covered = frames = dup = 0
-    base_err, base_cov = [], 0
+    """Shared scorer (data_logger.scoring) plus the no-filter baseline."""
+    frames = [(t, [p], [(tid, x, P) for tid, x, P in conf])
+              for t, p, conf, _ in rows]
+    s = score_frames(frames, assoc_m=assoc_m, warm_s=warm_s,
+                     duration_s=duration)
+    base_err, base_cov, frames_n = [], 0, 0
     base_pos = None
     for t, p, conf, z in rows:
         if t < warm_s:
             continue
-        frames += 1
-        best = None
-        for tid, x, P in conf:
-            d = np.linalg.norm(x - p)
-            if d < assoc_m and (best is None or d < best[1]):
-                best = (tid, d, x, P)
-        if sum(np.linalg.norm(x - p) < assoc_m for _, x, _ in conf) > 1:
-            dup += 1
-        if best is not None:
-            covered += 1
-            errs.append(best[1])
-            e = best[2] - p
-            nees.append(float(e @ np.linalg.solve(best[3], e)))
-            ids.append(best[0])
-        for tid, x, P in conf:
-            if best is None or tid != best[0]:
-                if np.linalg.norm(x - p) >= assoc_m:
-                    false_frames += 1
-                    false_ids.add(tid)
+        frames_n += 1
         # Baseline: no filter; take the detection closest to the previous
         # baseline output (first frame: largest |doppler|), hold if none.
         if z:
@@ -312,18 +305,17 @@ def score(rows, duration, rate, kept, total, assoc_m=2.0, warm_s=1.0):
             if d < assoc_m:
                 base_cov += 1
                 base_err.append(d)
-    switches = sum(1 for a, b in zip(ids, ids[1:]) if a != b)
-    minutes = duration / 60.0
     return dict(
-        coverage=covered / max(frames, 1),
-        rmse=float(np.sqrt(np.mean(np.square(errs)))) if errs else np.nan,
-        nees=float(np.mean(nees)) if nees else np.nan,
-        id_switches_per_min=switches / minutes,
-        dup_frac=dup / max(frames, 1),
-        false_tracks_per_min=len(false_ids) / minutes,
-        false_track_frac=false_frames / max(frames, 1),
+        coverage=s['coverage'],
+        rmse=s['rmse_m'],
+        nees=s['nees'],
+        id_switches_per_min=s['id_switches_per_min'],
+        dup_frac=s['dup_frame_frac'],
+        false_tracks_per_min=s['false_tracks_per_min'],
+        false_track_frac=s['false_track_frame_frac'],
+        gospa=s['gospa'],
         target_kept=kept / max(total, 1),
-        base_coverage=base_cov / max(frames, 1),
+        base_coverage=base_cov / max(frames_n, 1),
         base_rmse=float(np.sqrt(np.mean(np.square(base_err))))
         if base_err else np.nan,
     )
@@ -412,8 +404,24 @@ TRK_EXTRA = {}            # --trk JSON: overrides for every scenario's tracker
 HW_VMAX_TO_TRACKER = False  # --hw-vmax: tell the tracker the aliasing limit
 
 KEYS = ['coverage', 'rmse', 'nees', 'id_switches_per_min', 'dup_frac',
-        'false_tracks_per_min', 'false_track_frac', 'target_kept',
+        'false_tracks_per_min', 'false_track_frac', 'gospa', 'target_kept',
         'base_coverage', 'base_rmse']
+
+
+def scenario(name):
+    """Look up a scenario by its name or its label prefix (e.g. 'A0')."""
+    hits = [(n, sc) for n, sc in SCENARIOS
+            if n == name or n.split(' ')[0] == name]
+    if len(hits) != 1:
+        raise KeyError(name)
+    return hits[0]
+
+
+def evaluate(name, seeds, duration):
+    """Mean of each metric over seeds 0..seeds-1 for one scenario."""
+    _, scen = scenario(name)
+    runs = [run_once(s, scen, duration) for s in range(seeds)]
+    return {k: float(np.nanmean([r[k] for r in runs])) for k in KEYS}
 
 
 def main():
@@ -433,7 +441,7 @@ def main():
     HW_VMAX_TO_TRACKER = args.hw_vmax
     results = {}
     hdr = ('scenario', 'cover', 'rmse', 'NEES', 'IDsw/min', 'dupFrac',
-           'falseTrk/min',
+           'falseTrk/min', 'GOSPA',
            'tgtKept', 'base_cov', 'base_rmse')
     print('{:<58}'.format(hdr[0]) + ''.join(f'{h:>11}' for h in hdr[1:]))
     for name, scen in SCENARIOS:
@@ -445,7 +453,7 @@ def main():
         results[name] = agg
         cells = [agg['coverage'][0], agg['rmse'][0], agg['nees'][0],
                  agg['id_switches_per_min'][0], agg['dup_frac'][0],
-                 agg['false_tracks_per_min'][0],
+                 agg['false_tracks_per_min'][0], agg['gospa'][0],
                  agg['target_kept'][0], agg['base_coverage'][0],
                  agg['base_rmse'][0]]
         print(f'{name:<58}' + ''.join(f'{c:>11.3f}' for c in cells),
