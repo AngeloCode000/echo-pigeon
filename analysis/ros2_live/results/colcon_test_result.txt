@@ -1,0 +1,12 @@
+build/data_logger/pytest.xml: 7 tests, 0 errors, 0 failures, 1 skipped
+build/radar_bringup/pytest.xml: 0 tests, 0 errors, 0 failures, 0 skipped
+build/radar_interfaces/Testing/20261212-1818/Test.xml: 2 tests, 0 errors, 1 failure, 0 skipped
+build/radar_interfaces/test_results/radar_interfaces/lint_cmake.xunit.xml: 1 test, 0 errors, 0 failures, 0 skipped
+build/radar_interfaces/test_results/radar_interfaces/xmllint.xunit.xml: 1 test, 0 errors, 1 failure, 0 skipped
+build/radar_preprocessor/pytest.xml: 16 tests, 0 errors, 0 failures, 1 skipped
+build/radar_simulator/pytest.xml: 17 tests, 0 errors, 0 failures, 1 skipped
+build/target_tracker/pytest.xml: 28 tests, 0 errors, 0 failures, 1 skipped
+build/ti_radar_driver/pytest.xml: 28 tests, 0 errors, 0 failures, 1 skipped
+build/track_visualizer/pytest.xml: 3 tests, 0 errors, 0 failures, 1 skipped
+
+Summary: 103 tests, 0 errors, 2 failures, 6 skipped

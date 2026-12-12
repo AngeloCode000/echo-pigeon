@@ -1,0 +1,19 @@
+{
+ "frames": 575,
+ "span_s": 57.4,
+ "msg_counts": {
+  "track_msgs": 1630,
+  "filtered": 574,
+  "truth": 575,
+  "detections": 574
+ },
+ "mean_raw_points_per_scan": 1.38,
+ "mean_filtered_points_per_scan": 1.01,
+ "coverage": 0.998,
+ "rmse_m": 0.18,
+ "id_switches_per_min": 65.9,
+ "distinct_track_ids": 82,
+ "dup_frame_frac": 0.617,
+ "false_track_frame_frac": 0.663,
+ "distinct_false_ids": 71
+}
