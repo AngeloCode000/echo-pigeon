@@ -1,0 +1,34 @@
+scenario                                                        cover       rmse       NEES   IDsw/min    dupFracfalseTrk/min    tgtKept   base_cov  base_rmse
+A0 repo simulator, as configured                                1.000      0.177      2.635     38.400      0.385      0.150      0.960      0.979      0.268
+A1 harness replica of A0                                        1.000      0.180      2.593     45.750      0.453      0.150      0.964      0.979      0.269
+B1 true noise = hw guess, tracker = sim sigmas                  0.908      0.860     18.888     80.300      0.544     44.050      0.964      0.942      0.892
+B2 true noise = hw guess, tracker = hw sigmas                   1.000      0.529      3.495     32.850      0.419      4.250      0.964      0.942      0.892
+C2 angle noise x2 (tracker unchanged)                           0.999      0.415      6.891     86.350      0.823     10.000      0.965      0.979      0.501
+C3 angle noise x3                                               0.967      0.708     13.958     87.500      0.661     33.600      0.967      0.976      0.731
+C5 angle noise x5                                               0.671      1.117     31.347     61.900      0.222     52.100      0.967      0.898      1.044
+D 5% outliers at 10 sigma                                       1.000      0.184      2.550     36.900      0.401      0.250      0.965      0.954      0.335
+E2 moving clutter 2/frame (v sigma 0.5)                         0.999      0.187      2.654     26.000      0.284      2.000      0.962      0.829      0.284
+E5 moving clutter 5/frame                                       1.000      0.185      2.581     30.750      0.308     18.650      0.964      0.722      0.323
+E10 moving clutter 10/frame                                     1.000      0.188      2.596     23.750      0.273     59.850      0.962      0.513      0.360
+F ground multipath ghost p=0.5                                  1.000      0.177      2.610     34.450      0.340      6.450      0.965      0.948      0.268
+G1 Pd 0.7                                                       0.998      0.204      2.510     16.050      0.159      0.100      0.965      0.940      0.289
+G2 Pd 0.5                                                       0.975      0.247      2.408      6.150      0.044      0.150      0.959      0.866      0.306
+G3 Pd 0.9 in 1 s bursts                                         0.943      0.183      2.685     38.100      0.359      0.400      0.967      0.934      0.292
+G4 Swerling-1, R^4 SNR, 18 dB @5 m                              0.501      0.224      2.295      8.300      0.046      0.050      0.944      0.519      0.375
+H1 multi-point + micro-Doppler, clustering off (sim cfg)        1.000      0.171      2.790    182.550      1.000      8.100      0.991      0.983      0.272
+H2 multi-point + micro-Doppler, clustering on                   1.000      0.192      3.391    115.500      0.927      2.950      0.991      0.983      0.245
+I1 hw cfg limits, no tilt (sim trajectory)                      0.028      0.421      2.125      1.050      0.000      0.000      0.997      0.165      1.062
+I2 hw cfg limits, 15 deg tilt                                   0.547      0.184      2.789     25.450      0.214      0.100      0.973      0.592      0.410
+I3 hw cfg limits, trajectory moved inside envelope              0.744      0.166      2.489     17.900      0.159      0.000      0.938      0.844      0.387
+J1 fast circle 4.7 m/s, no aliasing                             0.967      0.595      9.605     87.250      0.324     74.250      0.981      0.983      0.321
+J2 fast circle 4.7 m/s, hw aliasing+FOV, 15 deg tilt            0.164      0.931     31.994     17.000      0.031     14.800      0.892      0.568      0.586
+K1 host-stamp latency 30 ms + jitter 10 ms + 5% stalls          1.000      0.197      3.762     51.150      0.514      0.050      0.962      0.978      0.282
+K2 K1 on fast circle                                            0.929      0.773     23.354     88.800      0.278     81.200      0.980      0.981      0.507
+K3 5% frames lost on the wire                                   1.000      0.182      2.633     39.900      0.423      0.150      0.966      0.978      0.268
+L hover 5 s mid-run, static filter on                           1.000      0.186      2.610     37.700      0.394      0.100      0.938      0.970      0.272
+M1 plausible bench day, tracker = sim tuning                    0.940      0.519     14.404    139.750      0.892     79.450      0.977      0.887      0.642
+M2 plausible bench day, tracker = hw yaml                       0.957      0.390      4.707    139.550      0.938     30.000      0.977      0.887      0.642
+
+real	6m15.107s
+user	6m14.341s
+sys	0m0.036s

@@ -1,0 +1,12 @@
+repo     A1 harness replica of A0                                 cover 1.000 rmse 0.180 NEES 2.59 IDsw/min 45.8 dup 0.453 falseTrk/min 0.1
+repo     E5 moving clutter 5/frame                                cover 1.000 rmse 0.185 NEES 2.58 IDsw/min 30.8 dup 0.308 falseTrk/min 18.6
+repo     H1 multi-point + micro-Doppler, clustering off (sim cfg) cover 1.000 rmse 0.171 NEES 2.79 IDsw/min 182.6 dup 1.000 falseTrk/min 8.1
+repo     H2 multi-point + micro-Doppler, clustering on            cover 1.000 rmse 0.192 NEES 3.39 IDsw/min 115.5 dup 0.927 falseTrk/min 3.0
+repo     J1 fast circle 4.7 m/s, no aliasing                      cover 0.967 rmse 0.595 NEES 9.61 IDsw/min 87.2 dup 0.324 falseTrk/min 74.2
+repo     M2 plausible bench day, tracker = hw yaml                cover 0.957 rmse 0.390 NEES 4.71 IDsw/min 139.6 dup 0.938 falseTrk/min 30.0
+patched  A1 harness replica of A0                                 cover 1.000 rmse 0.168 NEES 2.65 IDsw/min 0.0 dup 0.000 falseTrk/min 0.0
+patched  E5 moving clutter 5/frame                                cover 1.000 rmse 0.167 NEES 2.55 IDsw/min 0.8 dup 0.012 falseTrk/min 0.1
+patched  H1 multi-point + micro-Doppler, clustering off (sim cfg) cover 1.000 rmse 0.170 NEES 3.30 IDsw/min 167.5 dup 0.998 falseTrk/min 3.6
+patched  H2 multi-point + micro-Doppler, clustering on            cover 0.999 rmse 0.193 NEES 4.64 IDsw/min 55.4 dup 0.592 falseTrk/min 1.3
+patched  J1 fast circle 4.7 m/s, no aliasing                      cover 0.721 rmse 0.845 NEES 13.20 IDsw/min 44.5 dup 0.001 falseTrk/min 39.6
+patched  M2 plausible bench day, tracker = hw yaml                cover 0.954 rmse 0.398 NEES 5.83 IDsw/min 86.0 dup 0.767 falseTrk/min 3.9
