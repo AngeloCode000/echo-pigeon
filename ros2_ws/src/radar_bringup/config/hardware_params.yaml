@@ -40,6 +40,10 @@ tracker_node:
     gate_chi2: 9.488
     confirm_hits: 3
     max_misses: 8
+    confirmed_first: true           # confirmed tracks claim detections first
+    extended_gate_chi2: 37.95       # 4x gate: re-acquire after a manoeuvre; no spawns inside it
+    tentative_max_misses: 2         # clutter tracks die fast
+    publish_tentative: false        # /tracks carries confirmed tracks only
     initial_velocity_sigma: 5.0
     max_coast_dt_s: 1.0
 

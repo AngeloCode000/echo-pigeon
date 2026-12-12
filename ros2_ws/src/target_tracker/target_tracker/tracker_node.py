@@ -26,6 +26,12 @@ class TrackerNode(Node):
         self.declare_parameter('max_misses', 5)
         self.declare_parameter('initial_velocity_sigma', 5.0)
         self.declare_parameter('max_coast_dt_s', 1.0)
+        self.declare_parameter('confirmed_first', True)
+        self.declare_parameter('extended_gate_chi2', 4 * 9.488)
+        self.declare_parameter('tentative_max_misses', 2)
+        # Tentative tracks are mostly clutter; keep them off /tracks unless
+        # asked, so the logger and scoring see only confirmed tracks.
+        self.declare_parameter('publish_tentative', False)
 
         p = self.get_parameter
         self.manager = TrackManager(
@@ -41,7 +47,11 @@ class TrackerNode(Node):
             max_misses=p('max_misses').value,
             initial_velocity_sigma=p('initial_velocity_sigma').value,
             max_coast_dt_s=p('max_coast_dt_s').value,
+            confirmed_first=p('confirmed_first').value,
+            extended_gate_chi2=p('extended_gate_chi2').value,
+            tentative_max_misses=p('tentative_max_misses').value,
         )
+        self.publish_tentative = p('publish_tentative').value
 
         self.subscription = self.create_subscription(
             RadarScan, 'radar/detections_filtered', self.scan_callback, 10)
@@ -56,6 +66,9 @@ class TrackerNode(Node):
         tracks = self.manager.process_scan(stamp_s, detections)
 
         for track in tracks:
+            if (track.state is not TrackState.CONFIRMED
+                    and not self.publish_tentative):
+                continue
             out = TargetTrack()
             out.header = msg.header
             out.track_id = track.track_id

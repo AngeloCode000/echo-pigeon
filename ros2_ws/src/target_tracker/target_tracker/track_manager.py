@@ -49,12 +49,31 @@ class TrackManager:
     which count as misses for every live track. A gap longer than
     max_coast_dt_s (or a backward clock jump) expires all tracks before
     processing the next scan; IDs are never reused.
+
+    Duplicate-track controls (all on by default; set to the old values to
+    reproduce the original behaviour):
+
+    * confirmed_first: confirmed tracks pick their detections before
+      tentative ones, so a fresh track with a wide covariance cannot steal
+      the target's detection from the track that has been following it.
+    * extended_gate_chi2: a confirmed track that found nothing inside
+      gate_chi2 may take an unclaimed detection inside this wider gate
+      (target manoeuvred), and no new track is spawned from a detection
+      inside this gate of a confirmed track. 0 disables both.
+    * tentative_max_misses: tentative tracks die after this many
+      consecutive misses instead of max_misses.
+    * merge_chi2: two confirmed tracks whose 6-D states agree within this
+      chi-square value (combined covariance) are one target seen twice; the
+      one with fewer hits is dropped. Real radar returns several points per
+      drone, which otherwise keeps two or more tracks alive on it. 0 disables.
     """
 
     def __init__(self, sigma_accel=2.0,
                  measurement_noise_diag=(0.1, 0.02, 0.02, 0.1),
                  gate_chi2=9.488, confirm_hits=3, max_misses=5,
-                 initial_velocity_sigma=5.0, max_coast_dt_s=1.0):
+                 initial_velocity_sigma=5.0, max_coast_dt_s=1.0,
+                 confirmed_first=True, extended_gate_chi2=4 * 9.488,
+                 tentative_max_misses=2, merge_chi2=16.81):
         self.sigma_accel = sigma_accel
         self.measurement_noise_diag = np.asarray(measurement_noise_diag, dtype=float)
         self.gate_chi2 = gate_chi2
@@ -62,6 +81,10 @@ class TrackManager:
         self.max_misses = max_misses
         self.initial_velocity_sigma = initial_velocity_sigma
         self.max_coast_dt_s = max_coast_dt_s
+        self.confirmed_first = confirmed_first
+        self.extended_gate_chi2 = extended_gate_chi2
+        self.tentative_max_misses = tentative_max_misses
+        self.merge_chi2 = merge_chi2
         self.tracks = []
         self._next_id = 1
         self._last_time = None
@@ -84,36 +107,84 @@ class TrackManager:
 
         measurements = [np.asarray(d, dtype=float) for d in detections]
         unmatched = self._associate(measurements)
+        self._merge_duplicates()
 
         for measurement in unmatched:
+            if self._near_confirmed_track(measurement):
+                continue
             self._spawn_track(measurement, stamp_s)
 
-        self.tracks = [t for t in self.tracks
-                       if t.consecutive_misses < self.max_misses]
+        self.tracks = [t for t in self.tracks if not self._expired(t)]
         return self.tracks
+
+    def _merge_duplicates(self):
+        if self.merge_chi2 <= 0:
+            return
+        confirmed = sorted(
+            (t for t in self.tracks if t.state is TrackState.CONFIRMED),
+            key=lambda t: (-t.hits, t.track_id))
+        dropped = set()
+        for i, keep in enumerate(confirmed):
+            if keep.track_id in dropped:
+                continue
+            for other in confirmed[i + 1:]:
+                if other.track_id in dropped:
+                    continue
+                diff = keep.ekf.x - other.ekf.x
+                combined = keep.ekf.P + other.ekf.P
+                if diff @ np.linalg.solve(combined, diff) <= self.merge_chi2:
+                    dropped.add(other.track_id)
+        if dropped:
+            self.tracks = [t for t in self.tracks if t.track_id not in dropped]
+
+    def _expired(self, track):
+        if track.state is TrackState.TENTATIVE:
+            return track.consecutive_misses >= min(self.tentative_max_misses,
+                                                   self.max_misses)
+        return track.consecutive_misses >= self.max_misses
+
+    def _near_confirmed_track(self, z):
+        if self.extended_gate_chi2 <= 0:
+            return False
+        return any(t.state is TrackState.CONFIRMED
+                   and t.ekf.mahalanobis(z) <= self.extended_gate_chi2
+                   for t in self.tracks)
 
     def _associate(self, measurements):
         """Greedy nearest-Mahalanobis association. Returns unmatched measurements."""
-        pairs = []
-        for ti, track in enumerate(self.tracks):
-            for mi, z in enumerate(measurements):
-                d2 = track.ekf.mahalanobis(z)
-                if d2 <= self.gate_chi2:
-                    pairs.append((d2, ti, mi))
-        pairs.sort(key=lambda p: p[0])
+        # Snapshot states first: a track updated this frame must not change
+        # the distances used for the remaining tracks' passes.
+        d2 = [[track.ekf.mahalanobis(z) for z in measurements]
+              for track in self.tracks]
+        confirmed = [ti for ti, t in enumerate(self.tracks)
+                     if t.state is TrackState.CONFIRMED]
+        tentative = [ti for ti, t in enumerate(self.tracks)
+                     if t.state is not TrackState.CONFIRMED]
+        if self.confirmed_first:
+            passes = [(confirmed, self.gate_chi2), (tentative, self.gate_chi2)]
+        else:
+            passes = [(confirmed + tentative, self.gate_chi2)]
+        if self.extended_gate_chi2 > self.gate_chi2:
+            passes.append((confirmed, self.extended_gate_chi2))
 
         used_tracks, used_meas = set(), set()
-        for d2, ti, mi in pairs:
-            if ti in used_tracks or mi in used_meas:
-                continue
-            used_tracks.add(ti)
-            used_meas.add(mi)
-            track = self.tracks[ti]
-            track.ekf.update(measurements[mi])
-            track.hits += 1
-            track.consecutive_misses = 0
-            if track.state is TrackState.TENTATIVE and track.hits >= self.confirm_hits:
-                track.state = TrackState.CONFIRMED
+        for track_ids, gate in passes:
+            pairs = sorted((d2[ti][mi], ti, mi)
+                           for ti in track_ids if ti not in used_tracks
+                           for mi in range(len(measurements))
+                           if mi not in used_meas and d2[ti][mi] <= gate)
+            for _, ti, mi in pairs:
+                if ti in used_tracks or mi in used_meas:
+                    continue
+                used_tracks.add(ti)
+                used_meas.add(mi)
+                track = self.tracks[ti]
+                track.ekf.update(measurements[mi])
+                track.hits += 1
+                track.consecutive_misses = 0
+                if (track.state is TrackState.TENTATIVE
+                        and track.hits >= self.confirm_hits):
+                    track.state = TrackState.CONFIRMED
 
         for ti, track in enumerate(self.tracks):
             if ti not in used_tracks:
