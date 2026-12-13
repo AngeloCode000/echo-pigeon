@@ -1,0 +1,16 @@
+file                      /ep/live/fake_board/raw/raw_20261213_030400.epraw
+duration_s                39.771
+truncated                 False
+frames                    395
+frames_missed             5
+gap_events                5
+clock_reanchors           0
+cycle_mismatches          0
+frames_with_points        366
+mean_points               2.934
+cfg_period_ms             100.000
+receipt_period_ms_median  98.994
+sensor_period_ms_median   100.000
+receipt_jitter_ms_p50     58.130
+receipt_jitter_ms_p95     214.783
+receipt_jitter_ms_max     363.748

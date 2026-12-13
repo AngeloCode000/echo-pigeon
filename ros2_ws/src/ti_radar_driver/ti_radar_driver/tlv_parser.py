@@ -50,9 +50,19 @@ class DetectedPoint:
 
 @dataclass
 class Frame:
+    """One parsed packet plus the header fields the timing layer needs.
+
+    time_cpu_cycles is the firmware's cycle counter when it built the
+    packet (32-bit, wraps); packet_bytes is the packet's length on the
+    wire, used to remove UART transmission time from receipt stamps.
+    """
+
     frame_number: int
     num_detected_obj: int
     points: List[DetectedPoint] = field(default_factory=list)
+    time_cpu_cycles: int = 0
+    subframe_number: int = 0
+    packet_bytes: int = 0
 
 
 class TlvParser:
@@ -89,8 +99,8 @@ class TlvParser:
         if len(self._buffer) < HEADER_LENGTH:
             return None
 
-        (_version, total_len, _platform, frame_number, _cycles,
-         num_obj, num_tlvs, _subframe) = struct.unpack_from(
+        (_version, total_len, _platform, frame_number, cycles,
+         num_obj, num_tlvs, subframe) = struct.unpack_from(
             '<8I', self._buffer, len(MAGIC_WORD))
 
         if total_len < HEADER_LENGTH or total_len > MAX_PACKET_LENGTH:
@@ -103,9 +113,14 @@ class TlvParser:
         packet = bytes(self._buffer[:total_len])
         del self._buffer[:total_len]
         try:
-            return self._parse_packet(packet, frame_number, num_obj, num_tlvs)
+            frame = self._parse_packet(packet, frame_number, num_obj,
+                                       num_tlvs)
         except (struct.error, ValueError):
             return SKIPPED
+        frame.time_cpu_cycles = cycles
+        frame.subframe_number = subframe
+        frame.packet_bytes = total_len
+        return frame
 
     def _parse_packet(self, packet, frame_number, num_obj, num_tlvs):
         frame = Frame(frame_number=frame_number, num_detected_obj=num_obj)
@@ -157,7 +172,7 @@ SKIPPED = object()
 
 
 def build_frame(frame_number, points, include_side_info=True,
-                extra_tlvs=()):
+                extra_tlvs=(), time_cpu_cycles=0):
     """Serialize a Frame back to wire bytes. Used by tests and simulators."""
     tlvs = []
     detected = b''.join(
@@ -175,6 +190,6 @@ def build_frame(frame_number, points, include_side_info=True,
     body = b''.join(tlvs)
     total_len = HEADER_LENGTH + len(body)
     header = MAGIC_WORD + struct.pack(
-        '<8I', 0x03060000, total_len, 0x6843, frame_number, 0,
-        len(points), len(tlvs), 0)
+        '<8I', 0x03060000, total_len, 0x6843, frame_number,
+        time_cpu_cycles & 0xFFFFFFFF, len(points), len(tlvs), 0)
     return header + body

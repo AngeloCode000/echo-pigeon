@@ -26,7 +26,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'radar_driver_node = ti_radar_driver.radar_driver_node:main'
+            'radar_driver_node = ti_radar_driver.radar_driver_node:main',
+            'raw_replay_node = ti_radar_driver.raw_replay_node:main',
+            'raw_info = ti_radar_driver.replay:main',
         ],
     },
 )

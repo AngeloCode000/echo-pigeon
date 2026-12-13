@@ -10,6 +10,15 @@ radar_driver_node:
     data_baud: 921600
     cfg_file: ''                    # empty = package default ISK profile
     frame_id: radar_link
+    # Frame timing (frame_timing.py): scans are stamped with acquisition
+    # time rebuilt from the frame counter and the cfg's frame period.
+    stamp_source: acquisition       # 'receipt' = old host-receipt stamps
+    frame_period_s: 0.0             # 0 = from the cfg's frameCfg line
+    acquisition_latency_s: 0.015    # estimate; measure on the bench
+    clock_drift_ppm: 500.0
+    cpu_clock_hz: 200000000.0       # firmware cycle counter, cross-check only
+    max_gap_frames: 600
+    raw_capture_dir: ''             # set to save data-UART bytes for replay
 
 preprocessor_node:
   ros__parameters:

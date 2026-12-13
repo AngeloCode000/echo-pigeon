@@ -9,6 +9,7 @@
 
   <depend>rclpy</depend>
   <depend>radar_interfaces</depend>
+  <depend>builtin_interfaces</depend>
   <depend>python3-serial</depend>
   <exec_depend>target_tracker</exec_depend>
 

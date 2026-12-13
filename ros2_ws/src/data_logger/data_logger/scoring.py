@@ -260,10 +260,42 @@ def _clean(value):
     return value
 
 
+def frame_timing_summary(run_dir):
+    """Frame counts from frame_timing.csv, or {} when the run has none.
+
+    receipt_delay is receipt time minus the frame's stamp; its spread above
+    the minimum is the jitter that receipt stamps would have carried.
+    """
+    rows = _read_csv(Path(run_dir) / 'frame_timing.csv')
+    if not rows:
+        return {}
+    delays = sorted(
+        (int(r['receipt_sec']) - int(r['stamp_sec']))
+        + (int(r['receipt_nanosec']) - int(r['stamp_nanosec'])) * 1e-9
+        for r in rows)
+    low = delays[0]
+
+    def pct(q):
+        return (delays[min(len(delays) - 1, int(round(q * (len(delays) - 1))))]
+                - low) * 1000.0
+
+    return {
+        'radar_frames': len(rows),
+        'radar_frames_missed': sum(int(r['frames_missed']) for r in rows),
+        'radar_gap_events': sum(1 for r in rows if int(r['frames_missed'])),
+        'radar_clock_reanchors': max(
+            0, sum(1 for r in rows if int(r['clock_reset'])) - 1),
+        'radar_cycle_mismatches': sum(int(r['cycle_mismatch']) for r in rows),
+        'receipt_jitter_ms_p50': pct(0.5),
+        'receipt_jitter_ms_p95': pct(0.95),
+    }
+
+
 def score_run_dir(run_dir, out_name=SUMMARY_NAME, **kwargs):
     """Score a logger run directory and write its summary file next to it."""
     run_dir = Path(run_dir)
     summary = score_frames(load_run_dir(run_dir), **kwargs)
+    summary.update(frame_timing_summary(run_dir))
     summary = {k: _clean(v) for k, v in summary.items()}
     with open(run_dir / out_name, 'w') as f:
         json.dump(summary, f, indent=1)

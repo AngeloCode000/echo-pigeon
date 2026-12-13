@@ -25,9 +25,10 @@ SRC = os.environ.get('ECHO_PIGEON_SRC',
                      os.path.join(HERE, '..', '..', 'ros2_ws', 'src'))
 for pkg in ('target_tracker', 'radar_preprocessor', 'radar_simulator'):
     sys.path.insert(0, os.path.join(SRC, pkg))
-# The scorer always comes from this checkout, so both sides are scored alike.
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'ros2_ws', 'src',
-                                'data_logger'))
+# The scorer always comes from this checkout, so both sides are scored alike;
+# so does the driver's frame clock (--frame-clock).
+for pkg in ('data_logger', 'ti_radar_driver'):
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'ros2_ws', 'src', pkg))
 
 from data_logger.scoring import score_frames  # noqa: E402
 
@@ -40,6 +41,7 @@ from radar_simulator.trajectories import Circle, FigureEight  # noqa: E402
 from target_tracker.coordinates import (  # noqa: E402
     cartesian_to_spherical, radial_velocity, spherical_to_cartesian)
 from target_tracker.track_manager import TrackManager, TrackState  # noqa: E402
+from ti_radar_driver.frame_timing import FrameClock  # noqa: E402
 
 # Limits implied by config/awr6843isk_default.cfg (see report for derivation).
 HW_VMAX = 0.966          # m/s, unambiguous radial velocity (3 TX TDM)
@@ -245,6 +247,9 @@ def run_once(seed, scen, duration):
 
     n = int(duration * rate)
     last_stamp = -1e9
+    clock = (FrameClock(dt, latency_s=max(lat + LATENCY_ERROR, 0.0),
+                        data_baud=0)
+             if FRAME_CLOCK and timing else None)
     rows = []
     target_kept = target_total = 0
     for k in range(n):
@@ -260,6 +265,9 @@ def run_once(seed, scen, duration):
             stamp += rng.uniform(0.1, 0.3)   # OS/USB buffering stall
         stamp = max(stamp, last_stamp + 0.001)  # receipt order is kept
         last_stamp = stamp
+        if clock is not None:
+            # Frame number k survives dropped frames, as on the wire.
+            stamp = clock.update(k, stamp).acquisition_s
         # Count true-target detections removed by preprocessing (oracle use
         # of truth is only for this diagnostic, never fed to the tracker).
         z = preprocess(meas, pre)
@@ -402,6 +410,11 @@ SCENARIOS = [
 
 TRK_EXTRA = {}            # --trk JSON: overrides for every scenario's tracker
 HW_VMAX_TO_TRACKER = False  # --hw-vmax: tell the tracker the aliasing limit
+# --frame-clock: stamp frames the way the driver now does (frame_timing.py),
+# from the frame number and receipt time, with the clock's latency setting
+# off from the true latency by --latency-error seconds.
+FRAME_CLOCK = False
+LATENCY_ERROR = 0.0
 
 KEYS = ['coverage', 'rmse', 'nees', 'id_switches_per_min', 'dup_frac',
         'false_tracks_per_min', 'false_track_frac', 'gospa', 'target_kept',
@@ -434,8 +447,14 @@ def main():
                     help='JSON dict of TrackManager overrides for all runs')
     ap.add_argument('--hw-vmax', action='store_true',
                     help='pass doppler_vmax to the tracker in aliased hw runs')
+    ap.add_argument('--frame-clock', action='store_true',
+                    help='stamp timing scenarios with the driver frame clock')
+    ap.add_argument('--latency-error', type=float, default=0.0,
+                    help='frame clock latency setting minus true latency, s')
     args = ap.parse_args()
-    global HW_VMAX_TO_TRACKER
+    global HW_VMAX_TO_TRACKER, FRAME_CLOCK, LATENCY_ERROR
+    FRAME_CLOCK = args.frame_clock
+    LATENCY_ERROR = args.latency_error
     if args.trk:
         TRK_EXTRA.update(json.loads(args.trk))
     HW_VMAX_TO_TRACKER = args.hw_vmax

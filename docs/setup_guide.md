@@ -199,6 +199,25 @@ ros2 bag play <bag_dir>
 
 (Or start the nodes individually; any `radar/detections` publisher feeds the pipeline.)
 
+### Frame timing
+
+The driver stamps each scan with the frame's acquisition time, rebuilt from the board's frame number and the frame period in the chirp config, instead of the time the bytes reached the PC. USB buffering can delay a frame by tens of milliseconds and deliver several at once; the rebuilt stamps stay evenly spaced. Each frame also goes out on `radar/frame_info` (frame number, board cycle counter, PC receipt time, frames missed), and the logger writes it to `frame_timing.csv`. A gap in the frame numbers is a frame lost on the wire: the driver logs a warning and the summary counts it (`radar_frames_missed`).
+
+Parameters in `hardware_params.yaml`: `acquisition_latency_s` (time from the end of a frame to its first byte on the UART, 15 ms until measured on the bench), `stamp_source` (`acquisition`, or `receipt` for the old behaviour), `frame_period_s` (0 = read it from the config).
+
+### Raw capture
+
+Set `raw_capture_dir` to also save every byte from the data UART, with PC receipt times, to a `.epraw` file. This is the board's processed TLV output (point clouds), not raw ADC samples, which would need a DCA1000 capture card. A capture replays offline through the same parser and frame clock, so it reproduces the live `radar/detections` exactly:
+
+```bash
+ros2 launch radar_bringup hardware.launch.py raw_capture_dir:=$HOME/echo_pigeon_raw
+ros2 run ti_radar_driver raw_info ~/echo_pigeon_raw/raw_YYYYmmdd_HHMMSS.epraw      # frames, gaps, jitter
+ros2 launch radar_bringup replay.launch.py raw_file:=<file>.epraw                     # stamps shifted to now
+ros2 launch radar_bringup replay.launch.py raw_file:=<file>.epraw stamp_mode:=recorded
+```
+
+Bench check after a firmware or config change: record two minutes and run `raw_info`. `frames_missed` should be 0, `sensor_period_ms_median` should read 100 (if it doesn't, set `cpu_clock_hz` to match), and `cycle_mismatches` should be 0.
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause | Fix |

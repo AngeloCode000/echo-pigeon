@@ -36,3 +36,23 @@ Hardware runs have no ground truth; their summary holds the track counts only.
 
 The suite runs harness scenarios with the tracker settings from `radar_bringup`'s
 param files and checks pass limits (A0: no duplicates, NEES 2 to 4.5, and so on).
+
+## Frame timing and raw capture without hardware
+
+`fake_board.py` makes two pseudo-terminals that act like the board's CLI and data
+UARTs: it answers the config commands, then streams TLV frames of a circling target
+with USB-like delivery (15 ms latency, exponential jitter, 5% stalls, 2% dropped
+frames) and writes the true acquisition time of every frame to a truth CSV.
+
+    docker exec ep-humble bash /ep/run_fake_board.sh 40 21
+
+That runs the real driver (`hardware.launch.py`) against it with a raw capture,
+replays the capture with `replay.launch.py stamp_mode:=recorded`, and runs
+`check_frame_timing.py`. Result 2026-12-13 (`results/fake_board_check.json`):
+stamps within 2.8 ms of true acquisition (mean -0.6 ms) where PC receipt times
+were up to 328 ms off; 5 of 5 dropped frames counted; the replay logged the same
+detections, frame timing and tracks as the live run, row for row.
+
+Live sim regression with these changes: `results/score_*_timing.json` (figure
+eight coverage 0.998, RMSE 0.137 m; circle 1.0, 0.136 m). Harness timing scenarios:
+`../results/frame_clock_K_20seeds_60s.txt`.

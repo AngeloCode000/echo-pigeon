@@ -6,6 +6,7 @@ Layout:
         detections_filtered.csv  one row per preprocessed detection point
         ground_truth.csv         one row per true target position (sim only)
         tracks.csv               one row per track state update
+        frame_timing.csv         one row per radar frame (hardware/replay)
         summary.json             scored summary, written when the run ends
 
 Pure module — must not import rclpy so tests run without ROS.
@@ -31,6 +32,12 @@ TRACK_FIELDS = [
 ]
 
 TRUTH_FIELDS = ['stamp_sec', 'stamp_nanosec', 'target_index', 'x', 'y', 'z']
+
+FRAME_TIMING_FIELDS = [
+    'stamp_sec', 'stamp_nanosec', 'frame_number', 'receipt_sec',
+    'receipt_nanosec', 'frames_missed', 'frames_missed_total',
+    'clock_reset', 'cycle_mismatch', 'num_detected_obj', 'packet_bytes',
+]
 
 
 class CsvRunWriter:
@@ -62,6 +69,11 @@ class CsvRunWriter:
         self._tracks_file = open(self.run_dir / 'tracks.csv', 'w', newline='')
         self._tracks = csv.writer(self._tracks_file)
         self._tracks.writerow(TRACK_FIELDS)
+
+        # Opened on the first frame-timing message, so simulator runs
+        # don't get an empty file.
+        self._timing_file = None
+        self._timing = None
 
         self._frame_seq = 0
         self._filtered_seq = 0
@@ -106,6 +118,24 @@ class CsvRunWriter:
             track.detection_count, track.miss_count, track.confidence,
             cov[0], cov[7], cov[14], cov[21], cov[28], cov[35],
             cov[1], cov[2], cov[8],
+        ])
+        self._maybe_flush(1)
+
+    def write_frame_timing(self, info):
+        """Log one RadarFrameInfo-shaped object."""
+        if self._timing is None:
+            self._timing_file = open(
+                self.run_dir / 'frame_timing.csv', 'w', newline='')
+            self._timing = csv.writer(self._timing_file)
+            self._timing.writerow(FRAME_TIMING_FIELDS)
+            self._files.append(self._timing_file)
+        self._timing.writerow([
+            info.header.stamp.sec, info.header.stamp.nanosec,
+            info.frame_number, info.receipt_stamp.sec,
+            info.receipt_stamp.nanosec, info.frames_missed,
+            info.frames_missed_total, int(info.clock_reset),
+            int(info.cycle_mismatch), info.num_detected_obj,
+            info.packet_bytes,
         ])
         self._maybe_flush(1)
 

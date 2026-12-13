@@ -1,0 +1,18 @@
+### sim_realism.py --seeds 20 --duration 60 --only K --trk '{"imm_sigma_accels":[1.0,8.0]}' 
+scenario                                                        cover       rmse       NEES   IDsw/min    dupFracfalseTrk/min      GOSPA    tgtKept   base_cov  base_rmse
+K1 host-stamp latency 30 ms + jitter 10 ms + 5% stalls          1.000      0.166      4.915      0.000      0.000      0.000      0.148      0.962      0.978      0.282
+K2 K1 on fast circle                                            0.993      0.480     29.711      8.400      0.028      3.850      0.460      0.980      0.981      0.507
+K3 5% frames lost on the wire                                   1.000      0.147      2.907      0.000      0.000      0.000      0.129      0.966      0.978      0.268
+
+### sim_realism.py --seeds 20 --duration 60 --only K --trk '{"imm_sigma_accels":[1.0,8.0]}' --frame-clock
+scenario                                                        cover       rmse       NEES   IDsw/min    dupFracfalseTrk/min      GOSPA    tgtKept   base_cov  base_rmse
+K1 host-stamp latency 30 ms + jitter 10 ms + 5% stalls          1.000      0.145      3.003      0.000      0.000      0.000      0.128      0.962      0.978      0.270
+K2 K1 on fast circle                                            1.000      0.231      4.352      0.050      0.000      0.050      0.202      0.980      0.982      0.326
+K3 5% frames lost on the wire                                   1.000      0.147      2.907      0.000      0.000      0.000      0.129      0.966      0.978      0.268
+
+### sim_realism.py --seeds 20 --duration 60 --only K --trk '{"imm_sigma_accels":[1.0,8.0]}' --frame-clock --latency-error 0.015
+scenario                                                        cover       rmse       NEES   IDsw/min    dupFracfalseTrk/min      GOSPA    tgtKept   base_cov  base_rmse
+K1 host-stamp latency 30 ms + jitter 10 ms + 5% stalls          1.000      0.144      2.996      0.000      0.000      0.000      0.127      0.962      0.978      0.270
+K2 K1 on fast circle                                            1.000      0.232      5.565      0.050      0.000      0.050      0.206      0.980      0.982      0.321
+K3 5% frames lost on the wire                                   1.000      0.146      2.955      0.000      0.000      0.000      0.129      0.966      0.978      0.268
+

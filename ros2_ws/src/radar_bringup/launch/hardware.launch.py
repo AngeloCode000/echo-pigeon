@@ -3,6 +3,10 @@
     ros2 launch radar_bringup hardware.launch.py
     ros2 launch radar_bringup hardware.launch.py cli_port:=/dev/ttyACM2 \
         data_port:=/dev/ttyACM3 cfg_file:=/path/to/custom.cfg
+    ros2 launch radar_bringup hardware.launch.py \
+        raw_capture_dir:=~/echo_pigeon_raw    # also save UART bytes
+
+Replay a saved capture through the same pipeline with replay.launch.py.
 """
 
 import os
@@ -29,12 +33,16 @@ def generate_launch_description():
                               description='TI data UART'),
         DeclareLaunchArgument('cfg_file', default_value='',
                               description='Chirp cfg; empty = package default'),
+        DeclareLaunchArgument('raw_capture_dir', default_value='',
+                              description='Save data-UART bytes here for '
+                                          'replay; empty = off'),
 
         Node(package='ti_radar_driver', executable='radar_driver_node',
              parameters=[params, {
                  'cli_port': LaunchConfiguration('cli_port'),
                  'data_port': LaunchConfiguration('data_port'),
                  'cfg_file': LaunchConfiguration('cfg_file'),
+                 'raw_capture_dir': LaunchConfiguration('raw_capture_dir'),
              }]),
         Node(package='radar_preprocessor', executable='preprocessor_node',
              parameters=[params]),

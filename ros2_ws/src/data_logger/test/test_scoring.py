@@ -122,3 +122,42 @@ def test_run_directory_round_trip(tmp_path):
     assert s['nees'] == pytest.approx(1.0)
     with open(writer.run_dir / 'summary.json') as f:
         assert json.load(f)['frames'] == 30
+
+
+def _frame_info(n, stamp_ns, receipt_ns, missed, total, reset=False):
+    NS = SimpleNamespace
+    return NS(
+        header=NS(stamp=NS(sec=stamp_ns // 10**9, nanosec=stamp_ns % 10**9)),
+        frame_number=n,
+        receipt_stamp=NS(sec=receipt_ns // 10**9,
+                         nanosec=receipt_ns % 10**9),
+        frames_missed=missed, frames_missed_total=total, clock_reset=reset,
+        cycle_mismatch=False, num_detected_obj=2, packet_bytes=120)
+
+
+def test_frame_timing_counted_in_summary(tmp_path):
+    writer = CsvRunWriter(tmp_path, run_name='hw')
+    numbers = [0, 1, 2, 5, 6, 8]
+    total = 0
+    for i, n in enumerate(numbers):
+        missed = 0 if i == 0 else n - numbers[i - 1] - 1
+        total += missed
+        stamp = 10**9 + n * 10**8
+        delay = 30_000_000 + (50_000_000 if n == 6 else 0)
+        writer.write_frame_timing(
+            _frame_info(n, stamp, stamp + delay, missed, total, i == 0))
+    writer.close()
+    summary = score_run_dir(tmp_path / 'hw')
+    assert summary['radar_frames'] == 6
+    assert summary['radar_frames_missed'] == 3
+    assert summary['radar_gap_events'] == 2
+    assert summary['radar_clock_reanchors'] == 0
+    assert summary['receipt_jitter_ms_p50'] == 0.0
+    assert (tmp_path / 'hw' / 'frame_timing.csv').exists()
+
+
+def test_sim_run_has_no_frame_timing(tmp_path):
+    writer = CsvRunWriter(tmp_path, run_name='sim')
+    writer.close()
+    assert not (tmp_path / 'sim' / 'frame_timing.csv').exists()
+    assert 'radar_frames' not in score_run_dir(tmp_path / 'sim')

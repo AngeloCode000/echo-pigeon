@@ -5,14 +5,16 @@ from rclpy.node import Node
 from data_logger.csv_writer import CsvRunWriter
 from data_logger.scoring import score_run_dir
 from geometry_msgs.msg import PointStamped
-from radar_interfaces.msg import RadarScan, TargetTrack
+from radar_interfaces.msg import RadarFrameInfo, RadarScan, TargetTrack
 
 
 class LoggerNode(Node):
     """Records detections, ground truth and tracks to CSV for offline analysis.
 
     When the node stops it scores the run (data_logger.scoring) and writes
-    summary.json into the run directory.
+    summary.json into the run directory. On hardware or replay runs,
+    radar/frame_info goes to frame_timing.csv and the summary counts
+    frames received and lost.
 
     One timestamped run directory per launch (project_plan.md
     "Engineering requirements"). For full-fidelity replay use
@@ -45,6 +47,8 @@ class LoggerNode(Node):
             PointStamped, 'radar/ground_truth', self.truth_callback, 10)
         self.track_sub = self.create_subscription(
             TargetTrack, 'tracks', self.track_callback, 50)
+        self.timing_sub = self.create_subscription(
+            RadarFrameInfo, 'radar/frame_info', self.timing_callback, 50)
 
     def scan_callback(self, msg):
         if self.writer is not None:
@@ -67,6 +71,10 @@ class LoggerNode(Node):
         if self.writer is not None:
             self.writer.write_track(msg.header.stamp.sec,
                                     msg.header.stamp.nanosec, msg)
+
+    def timing_callback(self, msg):
+        if self.writer is not None:
+            self.writer.write_frame_timing(msg)
 
     def destroy_node(self):
         if self.writer is not None:

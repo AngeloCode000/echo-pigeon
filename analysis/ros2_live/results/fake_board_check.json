@@ -1,0 +1,38 @@
+{
+ "frames_in_truth": 400,
+ "frames_dropped_by_board": 5,
+ "frames_logged": 395,
+ "frames_missed_logged": 5,
+ "stamp_minus_acquisition": {
+  "mean_ms": -0.643,
+  "std_ms": 0.725,
+  "p95_abs_ms": 2.411,
+  "max_abs_ms": 2.813
+ },
+ "receipt_minus_acquisition": {
+  "mean_ms": 42.781,
+  "std_ms": 56.074,
+  "p95_abs_ms": 190.263,
+  "max_abs_ms": 328.246
+ },
+ "replay_vs_live": {
+  "detections.csv": {
+   "live_rows": 1159,
+   "replay_rows": 1159,
+   "rows_in_common_frames": 1159,
+   "identical_rows": 1159
+  },
+  "frame_timing.csv": {
+   "live_rows": 395,
+   "replay_rows": 395,
+   "rows_in_common_frames": 395,
+   "identical_rows": 395
+  },
+  "tracks.csv": {
+   "live_rows": 390,
+   "replay_rows": 390,
+   "rows_in_common_frames": 390,
+   "identical_rows": 390
+  }
+ }
+}
